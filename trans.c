@@ -7,8 +7,8 @@
  * A transpose function is evaluated by counting the number of misses
  * on a 1KB direct mapped cache with a block size of 32 bytes.
  */
-#include <stdio.h>
 #include "cachelab.h"
+#include <stdio.h>
 
 int is_transpose(int M, int N, int A[N][M], int B[M][N]);
 
@@ -20,8 +20,105 @@ int is_transpose(int M, int N, int A[N][M], int B[M][N]);
  *     be graded.
  */
 char transpose_submit_desc[] = "Transpose submission";
-void transpose_submit(int M, int N, int A[N][M], int B[M][N])
-{
+void transpose_submit(int M, int N, int A[N][M], int B[M][N]) {
+  int i, j, k, l;
+  int t0, t1, t2, t3, t4, t5, t6, t7;
+
+  if (M == 32 && N == 32) {
+    for (i = 0; i < N; i += 8) {
+      for (j = 0; j < M; j += 8) {
+        for (k = i; k < i + 8; k++) {
+          t0 = A[k][j];
+          t1 = A[k][j + 1];
+          t2 = A[k][j + 2];
+          t3 = A[k][j + 3];
+          t4 = A[k][j + 4];
+          t5 = A[k][j + 5];
+          t6 = A[k][j + 6];
+          t7 = A[k][j + 7];
+
+          B[j][k] = t0;
+          B[j + 1][k] = t1;
+          B[j + 2][k] = t2;
+          B[j + 3][k] = t3;
+          B[j + 4][k] = t4;
+          B[j + 5][k] = t5;
+          B[j + 6][k] = t6;
+          B[j + 7][k] = t7;
+        }
+      }
+    }
+  } else if (M == 64 && N == 64) {
+    for (i = 0; i < N; i += 8) {
+      for (j = 0; j < M; j += 8) {
+
+        for (k = i; k < i + 4; k++) {
+          t0 = A[k][j];
+          t1 = A[k][j + 1];
+          t2 = A[k][j + 2];
+          t3 = A[k][j + 3];
+          t4 = A[k][j + 4];
+          t5 = A[k][j + 5];
+          t6 = A[k][j + 6];
+          t7 = A[k][j + 7];
+
+          B[j][k] = t0;
+          B[j + 1][k] = t1;
+          B[j + 2][k] = t2;
+          B[j + 3][k] = t3;
+
+          B[j][k + 4] = t4;
+          B[j + 1][k + 4] = t5;
+          B[j + 2][k + 4] = t6;
+          B[j + 3][k + 4] = t7;
+        }
+
+        for (l = j; l < j + 4; l++) {
+          t0 = B[l][i + 4];
+          t1 = B[l][i + 5];
+          t2 = B[l][i + 6];
+          t3 = B[l][i + 7];
+
+          t4 = A[i + 4][l];
+          t5 = A[i + 5][l];
+          t6 = A[i + 6][l];
+          t7 = A[i + 7][l];
+
+          B[l][i + 4] = t4;
+          B[l][i + 5] = t5;
+          B[l][i + 6] = t6;
+          B[l][i + 7] = t7;
+
+          B[l + 4][i] = t0;
+          B[l + 4][i + 1] = t1;
+          B[l + 4][i + 2] = t2;
+          B[l + 4][i + 3] = t3;
+        }
+
+        for (k = i + 4; k < i + 8; k++) {
+          t0 = A[k][j + 4];
+          t1 = A[k][j + 5];
+          t2 = A[k][j + 6];
+          t3 = A[k][j + 7];
+
+          B[j + 4][k] = t0;
+          B[j + 5][k] = t1;
+          B[j + 6][k] = t2;
+          B[j + 7][k] = t3;
+        }
+      }
+    }
+  } else {
+    for (i = 0; i < N; i += 16) {
+      for (j = 0; j < M; j += 16) {
+        for (k = i; k < i + 16 && k < N; k++) {
+          for (l = j; l < j + 16 && l < M; l++) {
+            B[l][k] = A[k][l];
+          }
+        }
+      }
+    }
+  }
 }
 
 /*
@@ -30,20 +127,19 @@ void transpose_submit(int M, int N, int A[N][M], int B[M][N])
  */
 
 /*
- * trans - A simple baseline transpose function, not optimized for the cache.
+ * trans - A simple baseline transpose function, not optimized for the
+ * cache.
  */
 char trans_desc[] = "Simple row-wise scan transpose";
-void trans(int M, int N, int A[N][M], int B[M][N])
-{
-    int i, j, tmp;
+void trans(int M, int N, int A[N][M], int B[M][N]) {
+  int i, j, tmp;
 
-    for (i = 0; i < N; i++) {
-        for (j = 0; j < M; j++) {
-            tmp = A[i][j];
-            B[j][i] = tmp;
-        }
+  for (i = 0; i < N; i++) {
+    for (j = 0; j < M; j++) {
+      tmp = A[i][j];
+      B[j][i] = tmp;
     }
-
+  }
 }
 
 /*
@@ -53,14 +149,12 @@ void trans(int M, int N, int A[N][M], int B[M][N])
  *     performance. This is a handy way to experiment with different
  *     transpose strategies.
  */
-void registerFunctions()
-{
-    /* Register your solution function */
-    registerTransFunction(transpose_submit, transpose_submit_desc);
+void registerFunctions() {
+  /* Register your solution function */
+  registerTransFunction(transpose_submit, transpose_submit_desc);
 
-    /* Register any additional transpose functions */
-    registerTransFunction(trans, trans_desc);
-
+  /* Register any additional transpose functions */
+  registerTransFunction(trans, trans_desc);
 }
 
 /*
@@ -68,17 +162,15 @@ void registerFunctions()
  *     A. You can check the correctness of your transpose by calling
  *     it before returning from the transpose function.
  */
-int is_transpose(int M, int N, int A[N][M], int B[M][N])
-{
-    int i, j;
+int is_transpose(int M, int N, int A[N][M], int B[M][N]) {
+  int i, j;
 
-    for (i = 0; i < N; i++) {
-        for (j = 0; j < M; ++j) {
-            if (A[i][j] != B[j][i]) {
-                return 0;
-            }
-        }
+  for (i = 0; i < N; i++) {
+    for (j = 0; j < M; ++j) {
+      if (A[i][j] != B[j][i]) {
+        return 0;
+      }
     }
-    return 1;
+  }
+  return 1;
 }
-
